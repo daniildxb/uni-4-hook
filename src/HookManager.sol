@@ -167,7 +167,7 @@ contract HookManager is IHookManager, Ownable {
     }
 
     function collectFees(address hook) external onlyOwner isValidHook(hook) {
-      // hook emits event with more details
+        // hook emits event with more details
         IHook(hook).collectFees();
         emit FeesCollected(hook);
     }

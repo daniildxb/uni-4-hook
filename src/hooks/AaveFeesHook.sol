@@ -47,6 +47,15 @@ abstract contract AaveFeesHook is HotBufferHook, FeeTrackingHook {
         return HotBufferHook._transferFees(amount0, amount1, treasury);
     }
 
+    function redeem(uint256 shares, address receiver, address owner)
+        public
+        virtual
+        override(CustodyHook, FeeTrackingHook)
+        returns (uint256 assets)
+    {
+        return FeeTrackingHook.redeem(shares, receiver, owner);
+    }
+
     // not using setAssetsAfter as it will be done in the _afterSwap
     function _beforeSwap(
         address sender,
@@ -92,12 +101,7 @@ abstract contract AaveFeesHook is HotBufferHook, FeeTrackingHook {
         super._afterHookDeposit(amount0, amount1, receiver);
     }
 
-    function _beforeHookWithdrawal(uint256 amount0, uint256 amount1, address receiver)
-        internal
-        virtual
-        override
-        trackFeesBefore
-    {
+    function _beforeHookWithdrawal(uint256 amount0, uint256 amount1, address receiver) internal virtual override {
         super._beforeHookWithdrawal(amount0, amount1, receiver);
     }
 

@@ -144,4 +144,13 @@ contract ModularHookV1 is DepositCapHook, DonationHook, AaveFeesHook, Allowliste
     {
         return AaveFeesHook._beforeInitialize(sender, poolKey, sqrtPriceX96);
     }
+
+    function redeem(uint256 shares, address receiver, address owner)
+        public
+        virtual
+        override(CustodyHook, AaveFeesHook)
+        returns (uint256 assets)
+    {
+        return AaveFeesHook.redeem(shares, receiver, owner);
+    }
 }

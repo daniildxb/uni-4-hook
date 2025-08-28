@@ -83,4 +83,15 @@ abstract contract FeeTrackingHook is CustodyHook, RolesHook {
 
         emit FeesTracked(fees);
     }
+
+    function redeem(uint256 shares, address receiver, address owner)
+        public
+        virtual
+        override
+        trackFeesBefore
+        setAssetsAfter
+        returns (uint256 assets)
+    {
+        super.redeem(shares, receiver, owner);
+    }
 }
