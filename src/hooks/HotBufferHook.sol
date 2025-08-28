@@ -27,6 +27,9 @@ abstract contract HotBufferHook is AaveHook, RolesHook {
     uint256 public bufferSize0;
     uint256 public bufferSize1;
 
+    event ERC20Rescued(address rescuer, address token, uint256 amount);
+
+
     // but in case we will need more tokens we would at least transfer this amount from AAVE
     // and in case there's an excess we will at least transfer this amount to AAVE
     uint256 public minTransferAmount0;
@@ -294,5 +297,20 @@ abstract contract HotBufferHook is AaveHook, RolesHook {
             uint256 excessAmount = newBalance - bufferSize;
             _depositToAave(unwrappedToken, excessAmount);
         }
+    }
+
+
+    function rescue(address token, uint256 amount, address sendTo) external virtual onlyHookManager {
+        uint256 balance = IERC20Metadata(token).balanceOf(address(this));
+        require(balance >= amount, "Insufficient balance");
+        require(amount > 0, "Zero amount");
+        // verify that rescued token is not one of the pool tokens or corresponding aTokens
+        require(token != Currency.unwrap(token0));
+        require(token != Currency.unwrap(token1));
+        require(token != aToken0);
+        require(token != aToken1);
+
+        emit ERC20Rescued(sendTo, token, amount);
+        IERC20Metadata(token).safeTransfer(sendTo, amount);
     }
 }
