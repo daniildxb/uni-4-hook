@@ -4,6 +4,7 @@ pragma solidity ^0.8.26;
 import "forge-std/Test.sol";
 import {ModularHookBaseTest} from "./ModularHookBaseTest.sol";
 import {IERC20} from "@openzeppelin/contracts/interfaces/IERC20.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {CurrencyLibrary, Currency} from "v4-core/src/types/Currency.sol";
 import {ModularHookV1} from "src/ModularHookV1.sol";
@@ -64,7 +65,78 @@ contract ModularHookWithdrawalTest is ModularHookBaseTest {
         // User should have no shares left
         assertEq(IERC20(address(hook)).balanceOf(user1), 0, "User should have no shares remaining");
     }
+    
+    /**
+     * @notice Tests that senders can withdraw user's shares with allowance
+     */
+    function test_allowance_withdrawal() public {
+        // User deposits
+        (uint256 shares,, int128 deposited0, int128 deposited1) =
+            depositTokensToHook(depositAmount0(), depositAmount1(), user1);
 
+        // Record initial balances
+        uint256 user1Token0Before = IERC20(token0Address).balanceOf(user1);
+        uint256 user1Token1Before = IERC20(token1Address).balanceOf(user1);
+
+        vm.startPrank(user1);
+        hook.approve(user2, shares);
+        vm.stopPrank();
+
+        // User withdraws all shares
+        vm.startPrank(user2);
+        hook.redeem(shares, user1, user1);
+        vm.stopPrank();
+
+        uint256 user1Token0After = IERC20(token0Address).balanceOf(user1);
+        uint256 user1Token1After = IERC20(token1Address).balanceOf(user1);
+
+        uint256 token0Withdrawn = user1Token0After - user1Token0Before;
+        uint256 token1Withdrawn = user1Token1After - user1Token1Before;
+
+        console.log("Token0 withdrawn:", token0Withdrawn);
+        console.log("Token1 withdrawn:", token1Withdrawn);
+
+        // User should get back approximately what they deposited (minus any rounding errors)
+
+        assertLe(token0Withdrawn, uint256(int256(deposited0)), "Should withdraw no more than deposited token0 amount");
+        assertLe(token1Withdrawn, uint256(int256(deposited1)), "Should withdraw no more than deposited token1 amount");
+
+    }
+
+    /**
+     * @notice Tests that senders cant withdraw user's shares without allowance
+     */
+    function test_no_allowance_withdrawal() public {
+        // User deposits
+        (uint256 shares,, int128 deposited0, int128 deposited1) =
+            depositTokensToHook(depositAmount0(), depositAmount1(), user1);
+
+        // Record initial balances
+        uint256 user1Token0Before = IERC20(token0Address).balanceOf(user1);
+        uint256 user1Token1Before = IERC20(token1Address).balanceOf(user1);
+
+        // User withdraws all shares
+        vm.startPrank(user2);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                IERC20Errors.ERC20InsufficientAllowance.selector,
+                user2,
+                0,
+                shares
+            )
+        );       
+        hook.redeem(shares, user1, user1);
+        vm.stopPrank();
+
+        uint256 user1Token0After = IERC20(token0Address).balanceOf(user1);
+        uint256 user1Token1After = IERC20(token1Address).balanceOf(user1);
+
+        assertEq(user1Token0After, user1Token0Before, "Tokens should be not changed");
+        assertEq(user1Token1After, user1Token1Before, "Tokens should be not changed");
+
+        // User should have no shares left
+        assertEq(IERC20(address(hook)).balanceOf(user1), shares, "User should have no shares remaining");
+    }
     /**
      * @notice Tests partial withdrawal functionality
      * Verifies that users can withdraw only part of their shares
