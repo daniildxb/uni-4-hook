@@ -82,9 +82,12 @@ abstract contract CustodyHook is ExtendedHook, ERC4626Wrapper {
      */
     function redeem(uint256 shares, address receiver, address owner) public virtual override returns (uint256 assets) {
         // Verify user has shares
-        uint256 maxShares = balanceOf(msg.sender);
+        if (msg.sender != owner) {
+            _spendAllowance(owner, msg.sender, shares);
+        }
+        uint256 maxShares = balanceOf(owner);
         if (shares > maxShares) {
-            revert ERC4626ExceededMaxRedeem(msg.sender, shares, maxShares);
+            revert ERC4626ExceededMaxRedeem(owner, shares, maxShares);
         }
 
         // Calculate the amount of liquidity represented by these shares
